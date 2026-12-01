@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect | TCP Chat</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <main class="app-container">
+
+        <!-- LOGIN SCREEN -->
+        <section id="login-screen" class="login-screen">
+
+            <div class="brand">
+                <div class="brand-icon">C</div>
+                <span>CONNECT<span class="brand-dot">.</span></span>
+            </div>
+
+            <div class="login-card">
+
+                <div class="login-icon">✦</div>
+
+                <p class="eyebrow">REAL-TIME MESSAGING</p>
+
+                <h1>Welcome to Connect.</h1>
+
+                <p class="subtitle">
+                    A simple place to connect and have conversations.
+                </p>
+
+                <form id="login-form">
+
+                    <label for="username">Your username</label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="Enter your username"
+                        maxlength="20"
+                        required
+                        autocomplete="username"
+                    >
+
+                    <p id="login-error" class="error-message"></p>
+
+                    <button type="submit" id="join-button">
+                        Join the conversation
+                        <span>→</span>
+                    </button>
+
+                </form>
+
+                <p class="login-footer">
+                    Powered by TCP and WebSocket technology.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- CHAT SCREEN -->
+        <section id="chat-screen" class="chat-screen" hidden>
+
+            <header class="chat-header">
+
+                <div class="brand">
+                    <div class="brand-icon">C</div>
+                    <span>CONNECT<span class="brand-dot">.</span></span>
+                </div>
+
+                <div class="connection-status">
+                    <span id="status-indicator" class="status-indicator"></span>
+                    <span id="connection-label">Connecting</span>
+                </div>
+
+            </header>
+
+
+            <div class="chat-heading">
+
+                <div>
+                    <p class="eyebrow">YOUR CHAT SPACE</p>
+                    <h1>Let's talk.</h1>
+                    <p class="subtitle">
+                        Messages appear here in real time.
+                    </p>
+                </div>
+
+                <div class="user-profile">
+                    <div id="user-avatar" class="avatar">U</div>
+                    <span id="display-username">User</span>
+                </div>
+
+            </div>
+
+
+            <div id="messages" class="messages" role="log"
+                 aria-live="polite" aria-label="Chat messages">
+
+                <div class="empty-state">
+                    <div class="empty-icon">✦</div>
+                    <h2>Your conversation starts here.</h2>
+                    <p>Send a message to everyone connected.</p>
+                </div>
+
+            </div>
+
+
+            <form id="message-form" class="message-form">
+
+                <input
+                    type="text"
+                    id="message-input"
+                    placeholder="Write a message..."
+                    maxlength="1000"
+                    autocomplete="off"
+                    disabled
+                >
+
+                <button type="submit" id="send-button" disabled>
+                    Send <span>→</span>
+                </button>
+
+            </form>
+
+
+            <footer class="chat-footer">
+                Messages are delivered through your TCP chat server.
+            </footer>
+
+        </section>
+
+    </main>
+
+</body>
+</html>
