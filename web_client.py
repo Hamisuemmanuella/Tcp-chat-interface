@@ -1,156 +1,296 @@
-
 import asyncio
+import base64
+import binascii
 import json
 import os
+import sqlite3
 
+from botocore.exceptions import BotoCoreError
 from websockets.asyncio.server import serve
+from websockets.exceptions import ConnectionClosed
 
-# Existing TCP server configuration
-TCP_HOST = os.getenv("TCP_HOST", "127.0.0.1")
-TCP_PORT = int(os.getenv("TCP_PORT", "5000"))
+import chat_store
 
-# Browser WebSocket gateway configuration
-WS_HOST = os.getenv("WS_HOST", "0.0.0.0")
+
+WS_HOST = os.getenv("WS_HOST", "127.0.0.1")
 WS_PORT = int(os.getenv("WS_PORT", "8765"))
+MAX_MESSAGE_SIZE = 8 * 1024 * 1024
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:8000,http://127.0.0.1:8000",
+    ).split(",")
+    if origin.strip()
+]
+
+connections = {}
+connections_lock = asyncio.Lock()
+
+
+async def send_json(websocket, send_lock, payload):
+    async with send_lock:
+        await websocket.send(json.dumps(payload))
+
+
+async def send_user(user_id, payload):
+    async with connections_lock:
+        recipients = list(connections.get(user_id, {}).items())
+
+    results = await asyncio.gather(
+        *(
+            send_json(websocket, send_lock, payload)
+            for websocket, send_lock in recipients
+        ),
+        return_exceptions=True,
+    )
+    for result in results:
+        if isinstance(result, Exception):
+            print(f"Could not deliver a group update: {result}")
+
+
+async def send_group(group_id, payload):
+    member_ids = await asyncio.to_thread(chat_store.group_member_ids, group_id)
+    await asyncio.gather(
+        *(send_user(member_id, payload) for member_id in member_ids)
+    )
 
 
 async def handle_browser(websocket):
-    """Bridge one browser connection to the TCP chat server."""
+    user = None
+    send_lock = asyncio.Lock()
 
     try:
-        reader, writer = await asyncio.open_connection(
-            TCP_HOST,
-            TCP_PORT
-        )
-
-    except OSError:
-        await websocket.send(json.dumps({
-            "type": "error",
-            "text": "Cannot connect to the TCP chat server."
-        }))
-        return
-
-    print("Browser connected to the WebSocket gateway.")
-
-    async def browser_to_tcp():
-        """Forward browser messages to the TCP server."""
-
         async for raw_message in websocket:
-
-            if not isinstance(raw_message, str):
-                await websocket.send(json.dumps({
-                    "type": "error",
-                    "text": "Only text messages are supported."
-                }))
-                continue
-
             try:
                 payload = json.loads(raw_message)
-
-            except json.JSONDecodeError:
-                await websocket.send(json.dumps({
-                    "type": "error",
-                    "text": "Invalid JSON message."
-                }))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                await send_json(
+                    websocket,
+                    send_lock,
+                    {"type": "error", "text": "Invalid JSON message."},
+                )
                 continue
 
             if not isinstance(payload, dict):
-                await websocket.send(json.dumps({
-                    "type": "error",
-                    "text": "Invalid message format."
-                }))
+                await send_json(
+                    websocket,
+                    send_lock,
+                    {"type": "error", "text": "Invalid message format."},
+                )
                 continue
 
-            # Send newline-delimited JSON to the TCP server
-            message = json.dumps(payload) + "\n"
-
-            writer.write(message.encode("utf-8"))
-            await writer.drain()
-
-    async def tcp_to_browser():
-        """Forward TCP server responses to the browser."""
-
-        while True:
-            line = await reader.readline()
-
-            if not line:
-                break
-
-            try:
-                payload = json.loads(line.decode("utf-8"))
-
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                print("Received invalid JSON from TCP server.")
+            if user is None:
+                user = await authenticate_browser(websocket, send_lock, payload)
                 continue
 
-            await websocket.send(json.dumps(payload))
+            await handle_authenticated_message(
+                websocket,
+                send_lock,
+                user,
+                payload,
+            )
 
-    tasks = []
+    except ConnectionClosed:
+        pass
+    except OSError as error:
+        print(f"WebSocket connection error: {error}")
+    finally:
+        if user is not None:
+            async with connections_lock:
+                user_connections = connections.get(user["id"], {})
+                user_connections.pop(websocket, None)
+                if not user_connections:
+                    connections.pop(user["id"], None)
+
+
+async def authenticate_browser(websocket, send_lock, payload):
+    action = payload.get("type")
+    username = payload.get("username")
+    password = payload.get("password")
 
     try:
-        tasks = [
-            asyncio.create_task(browser_to_tcp()),
-            asyncio.create_task(tcp_to_browser())
-        ]
-
-        # Continue until either side disconnects
-        done, pending = await asyncio.wait(
-            tasks,
-            return_when=asyncio.FIRST_COMPLETED
+        if action == "register":
+            user = await asyncio.to_thread(
+                chat_store.create_account,
+                username,
+                password,
+            )
+        elif action == "login":
+            user = await asyncio.to_thread(
+                chat_store.authenticate,
+                username,
+                password,
+            )
+            if user is None:
+                raise ValueError("Username or password is incorrect.")
+        else:
+            raise ValueError("Sign in or create an account to continue.")
+    except (ValueError, sqlite3.Error) as error:
+        await send_json(
+            websocket,
+            send_lock,
+            {"type": "error", "text": str(error)},
         )
+        return None
 
-        for task in done:
-            error = task.exception()
+    groups = await asyncio.to_thread(chat_store.list_groups, user["id"])
+    await send_json(
+        websocket,
+        send_lock,
+        {
+            "type": "auth_ok",
+            "username": user["username"],
+            "groups": groups,
+        },
+    )
+    async with connections_lock:
+        connections.setdefault(user["id"], {})[websocket] = send_lock
+    return user
 
-            if error:
-                print(f"Gateway connection error: {error}")
 
-        for task in pending:
-            task.cancel()
+async def handle_authenticated_message(websocket, send_lock, user, payload):
+    action = payload.get("type")
+    user_id = user["id"]
 
-        await asyncio.gather(
-            *pending,
-            return_exceptions=True
+    try:
+        if action == "create_group":
+            group_id = await asyncio.to_thread(
+                chat_store.create_group,
+                user_id,
+                payload.get("name"),
+                payload.get("members", []),
+            )
+            group = next(
+                item
+                for item in await asyncio.to_thread(chat_store.list_groups, user_id)
+                if item["id"] == group_id
+            )
+            for member_id in await asyncio.to_thread(
+                chat_store.group_member_ids, group_id
+            ):
+                await send_user(
+                    member_id,
+                    {
+                        "type": "group_added",
+                        "group": group,
+                        "groups": await asyncio.to_thread(
+                            chat_store.list_groups, member_id
+                        ),
+                    },
+                )
+
+        elif action == "history":
+            history = await asyncio.to_thread(
+                chat_store.get_history,
+                user_id,
+                payload.get("group_id"),
+            )
+            await send_json(
+                websocket,
+                send_lock,
+                {
+                    "type": "history",
+                    "group_id": payload.get("group_id"),
+                    "messages": history,
+                },
+            )
+
+        elif action == "message":
+            message = await asyncio.to_thread(
+                chat_store.save_text_message,
+                user_id,
+                payload.get("group_id"),
+                payload.get("text"),
+            )
+            await send_group(
+                message["group_id"],
+                {"type": "message", "message": message},
+            )
+
+        elif action == "voice_note":
+            encoded_audio = payload.get("audio")
+            if not isinstance(encoded_audio, str):
+                raise ValueError("Voice note audio is required.")
+            if len(encoded_audio) > 7_000_000:
+                raise ValueError("Voice notes must be 5 MB or smaller.")
+            try:
+                audio = base64.b64decode(encoded_audio, validate=True)
+            except (ValueError, binascii.Error) as error:
+                raise ValueError("Voice note audio is not valid base64.") from error
+
+            message = await asyncio.to_thread(
+                chat_store.save_voice_note,
+                user_id,
+                payload.get("group_id"),
+                audio,
+                payload.get("mime_type"),
+                payload.get("duration"),
+            )
+            await send_group(
+                message["group_id"],
+                {"type": "message", "message": message},
+            )
+
+        elif action == "get_voice_note":
+            message_id = payload.get("message_id")
+            if not isinstance(message_id, str):
+                raise ValueError("Voice note ID is required.")
+            audio, mime_type = await asyncio.to_thread(
+                chat_store.load_voice_note,
+                user_id,
+                message_id,
+            )
+            await send_json(
+                websocket,
+                send_lock,
+                {
+                    "type": "voice_audio",
+                    "message_id": message_id,
+                    "mime_type": mime_type,
+                    "audio": base64.b64encode(audio).decode("ascii"),
+                },
+            )
+
+        else:
+            raise ValueError("Unknown message type.")
+
+    except (
+        ValueError,
+        PermissionError,
+        OSError,
+        sqlite3.Error,
+        BotoCoreError,
+    ) as error:
+        print(f"Chat request failed for {user['username']}: {error}")
+        message = (
+            "Voice-note storage is unavailable."
+            if isinstance(error, BotoCoreError)
+            else str(error)
         )
-
-    finally:
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-
-        await asyncio.gather(
-            *tasks,
-            return_exceptions=True
+        await send_json(
+            websocket,
+            send_lock,
+            {"type": "error", "text": message},
         )
-
-        writer.close()
-
-        try:
-            await writer.wait_closed()
-        except OSError:
-            pass
-
-        print("Browser connection closed.")
 
 
 async def main():
-    """Start the WebSocket gateway."""
-
+    chat_store.initialize()
     async with serve(
         handle_browser,
         WS_HOST,
-        WS_PORT
+        WS_PORT,
+        max_size=MAX_MESSAGE_SIZE,
+        origins=ALLOWED_ORIGINS,
     ):
-        print("WebSocket gateway is running.")
-        print(f"Listening on ws://{WS_HOST}:{WS_PORT}")
-        print("Waiting for browser connections...")
-
+        print(f"Group chat WebSocket service listening on {WS_HOST}:{WS_PORT}")
+        print(f"Allowed browser origins: {', '.join(ALLOWED_ORIGINS)}")
         await asyncio.Future()
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
-
     except KeyboardInterrupt:
-        print("\nWebSocket gateway shutting down.")
+        print("\nWebSocket service shutting down.")

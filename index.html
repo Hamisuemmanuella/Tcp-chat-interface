@@ -25,12 +25,12 @@
 
                 <div class="login-icon">✦</div>
 
-                <p class="eyebrow">REAL-TIME MESSAGING</p>
+                <p class="eyebrow">PRIVATE GROUP MESSAGING</p>
 
                 <h1>Welcome to Connect.</h1>
 
                 <p class="subtitle">
-                    A simple place to connect and have conversations.
+                Sign in or create an account to join private groups.
                 </p>
 
                 <form id="login-form">
@@ -46,17 +46,33 @@
                         autocomplete="username"
                     >
 
+                    <label for="password">Password</label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="At least 8 characters"
+                        minlength="8"
+                        maxlength="128"
+                        required
+                        autocomplete="current-password"
+                    >
+
                     <p id="login-error" class="error-message"></p>
 
                     <button type="submit" id="join-button">
-                        Join the conversation
+                        Sign in
                         <span>→</span>
                     </button>
 
                 </form>
 
+                <button type="button" id="auth-toggle" class="text-button">
+                    Create an account
+                </button>
+
                 <p class="login-footer">
-                    Powered by TCP and WebSocket technology.
+                    Voice notes require microphone permission.
                 </p>
 
             </div>
@@ -83,55 +99,79 @@
 
 
             <div class="chat-heading">
-
-                <div>
-                    <p class="eyebrow">YOUR CHAT SPACE</p>
-                    <h1>Let's talk.</h1>
-                    <p class="subtitle">
-                        Messages appear here in real time.
-                    </p>
-                </div>
-
                 <div class="user-profile">
                     <div id="user-avatar" class="avatar">U</div>
                     <span id="display-username">User</span>
+                    <button type="button" id="logout-button">Sign out</button>
                 </div>
-
             </div>
 
+            <div class="chat-layout">
+                <aside class="group-sidebar">
+                    <h2>Your groups</h2>
+                    <ul id="group-list" class="group-list"></ul>
 
-            <div id="messages" class="messages" role="log"
-                 aria-live="polite" aria-label="Chat messages">
+                    <form id="create-group-form" class="create-group-form">
+                        <label for="group-name">Create a group</label>
+                        <input
+                            type="text"
+                            id="group-name"
+                            maxlength="60"
+                            placeholder="Group name"
+                            required
+                        >
+                        <label for="group-members">Add existing usernames</label>
+                        <input
+                            type="text"
+                            id="group-members"
+                            placeholder="e.g. Alex, Sam"
+                            autocomplete="off"
+                        >
+                        <p class="field-hint">Separate usernames with commas.</p>
+                        <p id="group-error" class="error-message"></p>
+                        <button type="submit" id="create-group-button">
+                            Create group
+                        </button>
+                    </form>
+                </aside>
+                <section class="conversation">
+                    <div class="conversation-heading">
+                        <h1 id="active-group-name">Choose a group</h1>
+                        <p id="active-group-hint" class="subtitle">
+                            Create a group or select one to start chatting.
+                        </p>
+                    </div>
 
-                <div class="empty-state">
-                    <div class="empty-icon">✦</div>
-                    <h2>Your conversation starts here.</h2>
-                    <p>Send a message to everyone connected.</p>
-                </div>
+                    <div id="messages" class="messages" role="log"
+                         aria-live="polite" aria-label="Group messages">
+                        <div class="empty-state">
+                            <div class="empty-icon">✦</div>
+                            <h2>Your group conversation starts here.</h2>
+                            <p>Messages and voice notes are visible to group members.</p>
+                        </div>
+                    </div>
 
+                    <form id="message-form" class="message-form">
+                        <input
+                            type="text"
+                            id="message-input"
+                            placeholder="Write a message..."
+                            maxlength="1000"
+                            autocomplete="off"
+                            disabled
+                        >
+                        <button type="button" id="record-button" disabled>
+                            Record voice note
+                        </button>
+                        <button type="submit" id="send-button" disabled>
+                            Send <span>→</span>
+                        </button>
+                    </form>
+                </section>
             </div>
-
-
-            <form id="message-form" class="message-form">
-
-                <input
-                    type="text"
-                    id="message-input"
-                    placeholder="Write a message..."
-                    maxlength="1000"
-                    autocomplete="off"
-                    disabled
-                >
-
-                <button type="submit" id="send-button" disabled>
-                    Send <span>→</span>
-                </button>
-
-            </form>
-
 
             <footer class="chat-footer">
-                Messages are delivered through your TCP chat server.
+                Use HTTPS outside localhost to enable microphone recording securely.
             </footer>
 
         </section>

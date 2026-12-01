@@ -5,3 +5,7 @@ __pycache__/
 .env
 .pytest_cache/
 .vscode/
+*.pem
+*.ppk
+chat.sqlite3*
+voice_notes/

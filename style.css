@@ -191,6 +191,19 @@ input::placeholder {
     margin-top: 28px;
 }
 
+.text-button {
+    display: block;
+    margin: 18px auto 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.text-button:hover {
+    color: var(--text);
+}
+
 .error-message {
     color: var(--danger);
     font-size: 12px;
@@ -240,14 +253,99 @@ input::placeholder {
 
 .chat-heading {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
-    padding: 30px 28px;
+    padding: 16px 28px;
 }
 
-.chat-heading h1 {
-    font-size: 28px;
-    margin-bottom: 7px;
+.chat-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 580px;
+}
+
+.group-sidebar {
+    padding: 22px 18px;
+    background: #10182a;
+    border-right: 1px solid var(--border);
+}
+
+.group-sidebar h2 {
+    font-size: 16px;
+    margin-bottom: 15px;
+}
+
+.group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 240px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.group-button {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    text-align: left;
+}
+
+.group-button:hover,
+.group-button.selected {
+    border-color: var(--border);
+    background: var(--surface-light);
+    color: var(--text);
+}
+
+.create-group-form {
+    display: grid;
+    gap: 9px;
+    margin-top: 25px;
+}
+
+.create-group-form label {
+    margin: 0;
+}
+
+.create-group-form input {
+    padding: 11px;
+    font-size: 12px;
+}
+
+.field-hint {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+#create-group-button {
+    padding: 11px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--surface-light);
+    color: var(--text);
+    font-weight: 600;
+}
+
+#create-group-button:hover {
+    background: var(--accent-hover);
+}
+
+.conversation {
+    min-width: 0;
+}
+
+.conversation-heading {
+    min-height: 94px;
+    padding: 21px 28px 15px;
+}
+
+.conversation-heading h1 {
+    font-size: 24px;
+    margin-bottom: 5px;
 }
 
 .user-profile {
@@ -256,6 +354,20 @@ input::placeholder {
     gap: 10px;
     font-size: 13px;
     font-weight: 600;
+}
+
+#logout-button {
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+#logout-button:hover {
+    border-color: var(--accent);
+    color: var(--text);
 }
 
 .avatar {
@@ -365,6 +477,52 @@ input::placeholder {
     min-width: 95px;
 }
 
+#record-button {
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-light);
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#record-button:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+#record-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#record-button.recording {
+    background: #7d2536;
+    border-color: #b94159;
+}
+
+.voice-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px;
+    border-radius: 12px;
+    background: var(--surface-light);
+}
+
+.voice-note button {
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: #283b64;
+    color: var(--text);
+}
+
+.voice-note audio {
+    max-width: 100%;
+    height: 38px;
+}
+
 .chat-footer {
     text-align: center;
     color: var(--muted);
@@ -373,6 +531,29 @@ input::placeholder {
 }
 
 /* MOBILE RESPONSIVENESS */
+
+@media (max-width: 700px) {
+    .chat-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .group-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .group-list {
+        max-height: 130px;
+    }
+
+    .message-form {
+        flex-wrap: wrap;
+    }
+
+    #message-input {
+        flex-basis: 100%;
+    }
+}
 
 @media (max-width: 400px) {
     .app-container {
@@ -396,8 +577,12 @@ input::placeholder {
         padding: 17px;
     }
 
-    .chat-heading h1 {
-        font-size: 23px;
+    .conversation-heading {
+        padding: 17px;
+    }
+
+    .conversation-heading h1 {
+        font-size: 21px;
     }
 
     .messages {
@@ -408,6 +593,11 @@ input::placeholder {
     .message-form {
         padding: 11px;
         gap: 4px;
+    }
+
+    #record-button {
+        padding: 12px 8px;
+        font-size: 11px;
     }
 
     #send-button {
